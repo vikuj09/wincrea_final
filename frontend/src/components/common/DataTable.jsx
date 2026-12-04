@@ -28,7 +28,9 @@ export default function DataTable({ columns, rows, emptyMessage = 'No records fo
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="min-w-0 max-w-full">
+      <p className="sm:hidden text-xs text-ink-700/60 px-3 py-2">Swipe sideways to view all columns.</p>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable data table">
       <table className="w-full border-collapse">
         <thead>
           <tr>
@@ -73,6 +75,7 @@ export default function DataTable({ columns, rows, emptyMessage = 'No records fo
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

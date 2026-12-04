@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search, Menu } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-export default function Header() {
+export default function Header({ menuOpen, onOpenMenu }) {
 
   const {
     products,
@@ -185,8 +185,8 @@ export default function Header() {
         backdrop-blur
         flex
         items-center
-        px-6
-        gap-4
+        px-3 sm:px-6
+        gap-2 sm:gap-4
         sticky
         top-0
         z-40
@@ -197,7 +197,8 @@ export default function Header() {
           GLOBAL SEARCH
       ==================================================== */}
 
-      <div className="relative flex-1 max-w-md">
+      <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="mobile-navigation" className="lg:hidden shrink-0 p-3 rounded-md hover:bg-ink-900/5"><Menu size={22} /></button>
+      <div className="relative min-w-0 flex-1 max-w-md">
 
         <Search
           size={18}
@@ -214,6 +215,7 @@ export default function Header() {
 
 
         <input
+          aria-label="Search SKU, roll ID, or customer"
           type="text"
           value={q}
           onChange={(e) => {
@@ -455,7 +457,7 @@ export default function Header() {
           DATE
       ====================================================== */}
 
-      <div className="ml-auto text-sm text-ink-700/60 whitespace-nowrap">
+      <div className="hidden md:block ml-auto text-sm text-ink-700/60 whitespace-nowrap">
 
         {new Date().toLocaleDateString(
           'en-IN',

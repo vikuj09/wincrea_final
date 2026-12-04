@@ -384,7 +384,7 @@ export default function Dashboard() {
           STAT CARDS
       ====================================================== */}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
 
         <StatCard
           label="Rolls on hand"
@@ -533,7 +533,7 @@ export default function Dashboard() {
 
                 <div
                   key={product.id}
-                  className="flex items-center justify-between text-sm"
+                  className="flex flex-wrap items-center justify-between text-sm"
                 >
 
                   <div>
@@ -666,7 +666,7 @@ export default function Dashboard() {
 
                 <div
                   key={product.id}
-                  className="flex items-center justify-between text-sm"
+                  className="flex flex-wrap items-center justify-between text-sm"
                 >
 
                   <div className="flex items-center gap-2">

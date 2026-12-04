@@ -3053,7 +3053,7 @@ export default function Suppliers() {
 
       <section className="space-y-3">
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
 
           <div>
 
@@ -3155,7 +3155,7 @@ export default function Suppliers() {
             "
           />
 
-          <div className="relative flex items-center justify-between gap-4">
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
 
             <div className="flex items-start gap-3">
 
@@ -3309,7 +3309,7 @@ export default function Suppliers() {
 
               <div
                 className="
-                  flex items-center justify-between border-t
+                  flex flex-wrap items-center justify-between border-t
                   border-ink-900/5 px-5 py-3 bg-slate-50/50
                 "
               >
@@ -3611,7 +3611,7 @@ export default function Suppliers() {
 
       {piModal && (
 
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4">
 
           <div
             className="absolute inset-0 bg-ink-950/55 backdrop-blur-sm"
@@ -3622,10 +3622,10 @@ export default function Suppliers() {
           />
 
 
-          <div className="relative bg-canvas w-full max-w-6xl max-h-[92vh] overflow-hidden rounded-xl shadow-2xl border border-ink-900/10 flex flex-col">
+          <div className="relative bg-canvas w-full max-w-6xl max-h-[92dvh] overflow-hidden rounded-xl shadow-2xl border border-ink-900/10 flex flex-col">
 
 
-            <div className="px-5 py-4 border-b border-ink-900/10 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-ink-900/10 flex flex-wrap items-center justify-between">
 
               <div>
 
@@ -3786,7 +3786,7 @@ export default function Suppliers() {
 
                   <div className="card overflow-hidden">
 
-                    <div className="px-4 py-3 border-b border-ink-900/10 flex items-center justify-between">
+                    <div className="px-4 py-3 border-b border-ink-900/10 flex flex-wrap items-center justify-between">
 
                       <div>
 
@@ -4113,7 +4113,7 @@ export default function Suppliers() {
                               key={
                                 roll.id
                               }
-                              className="px-3 py-3 flex items-center justify-between gap-3"
+                              className="px-3 py-3 flex flex-wrap items-center justify-between gap-3"
                             >
 
                               <div className="min-w-0">
@@ -4328,7 +4328,7 @@ export default function Suppliers() {
 
       {viewPI && (
 
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4">
 
           <div
             className="absolute inset-0 bg-ink-950/55 backdrop-blur-sm"
@@ -4338,12 +4338,12 @@ export default function Suppliers() {
           />
 
 
-          <div className="relative bg-canvas w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-xl shadow-2xl border border-ink-900/10 flex flex-col">
+          <div className="relative bg-canvas w-full max-w-4xl max-h-[92dvh] overflow-hidden rounded-xl shadow-2xl border border-ink-900/10 flex flex-col">
 
 
             {/* HEADER */}
 
-            <div className="px-5 py-4 border-b border-ink-900/10 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-ink-900/10 flex flex-wrap items-center justify-between">
 
               <div>
 
@@ -4748,7 +4748,7 @@ export default function Suppliers() {
 
       {supplierModal && (
 
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4">
 
           <div
             className="absolute inset-0 bg-ink-950/55 backdrop-blur-sm"
@@ -4759,10 +4759,10 @@ export default function Suppliers() {
           />
 
 
-          <div className="relative bg-canvas w-full max-w-lg rounded-xl shadow-2xl border border-ink-900/10 overflow-hidden">
+          <div className="relative bg-canvas w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-xl shadow-2xl border border-ink-900/10">
 
 
-            <div className="px-5 py-4 border-b border-ink-900/10 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-ink-900/10 flex flex-wrap items-center justify-between">
 
               <h2 className="font-display text-lg">
                 Add Supplier

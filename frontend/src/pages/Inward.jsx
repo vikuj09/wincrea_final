@@ -1867,7 +1867,7 @@ export default function Inward() {
 
             <div className="rounded-xl border border-ink-900/10 overflow-hidden">
 
-              <div className="px-4 py-3 bg-ink-900/[0.025] border-b border-ink-900/10 flex items-center justify-between gap-3">
+              <div className="px-4 py-3 bg-ink-900/[0.025] border-b border-ink-900/10 flex flex-wrap items-center justify-between gap-3">
 
                 <div>
 
@@ -1971,7 +1971,7 @@ export default function Inward() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
-                  <div className="rounded-xl border border-ink-900/10 px-4 py-3 flex items-center justify-between">
+                  <div className="rounded-xl border border-ink-900/10 px-4 py-3 flex flex-wrap items-center justify-between">
 
                     <div className="flex items-center gap-2">
 
@@ -1995,7 +1995,7 @@ export default function Inward() {
                   </div>
 
 
-                  <div className="rounded-xl border border-ink-900/10 px-4 py-3 flex items-center justify-between">
+                  <div className="rounded-xl border border-ink-900/10 px-4 py-3 flex flex-wrap items-center justify-between">
 
                     <div className="flex items-center gap-2">
 
@@ -2277,7 +2277,7 @@ export default function Inward() {
 
           <div className="px-5 py-4 border-b border-ink-900/10">
 
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
 
               <div>
 
@@ -2373,7 +2373,7 @@ export default function Inward() {
 
             <div>
 
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap items-center justify-between mb-2">
 
                 <label className="label mb-0">
                   Product
@@ -3188,7 +3188,7 @@ export default function Inward() {
 
           <div className="card p-5">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between">
 
               <div>
 

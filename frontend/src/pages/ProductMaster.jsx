@@ -425,7 +425,7 @@ export default function ProductMaster() {
 
       {/* HEADER */}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between">
 
         <div>
 
@@ -493,7 +493,7 @@ export default function ProductMaster() {
         title="Edit Product"
       >
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
           <Field label="SKU / Series Code">
 

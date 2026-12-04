@@ -65,3 +65,24 @@ body {
 .badge {
   @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-medium;
 }
+
+/* Allow nested grid/flex content to shrink while tables scroll inside their cards. */
+main .grid > *, .card, [role="dialog"] {
+  min-width: 0;
+}
+.overflow-x-auto {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 639px) {
+  .input {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px; /* Prevent iOS focus zoom. */
+    min-height: 44px;
+  }
+  .btn { min-height: 44px; justify-content: center; }
+  .table-cell, .table-head { padding-left: 0.75rem; padding-right: 0.75rem; }
+  input[type="checkbox"], input[type="radio"] { min-width: 20px; min-height: 20px; }
+}

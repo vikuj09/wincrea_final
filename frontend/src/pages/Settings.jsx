@@ -728,7 +728,7 @@ export default function Settings() {
 
       <section className="card p-5 space-y-5">
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between">
 
           <div>
 
@@ -861,7 +861,7 @@ export default function Settings() {
 
           <section className="card p-5 space-y-5">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between">
 
               <div>
 
@@ -1191,7 +1191,7 @@ export default function Settings() {
 
             <section className="card p-5 space-y-5">
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between">
 
                 <h2 className="font-display text-lg">
 
@@ -1374,7 +1374,7 @@ export default function Settings() {
 
           <section className="card p-5 space-y-4">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between">
 
               <div>
 

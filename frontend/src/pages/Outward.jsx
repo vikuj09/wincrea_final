@@ -511,7 +511,7 @@ export default function Outward() {
 
           <div className="card overflow-hidden">
 
-            <div className="px-4 py-3 border-b border-ink-900/5 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-ink-900/5 flex flex-wrap items-center justify-between">
               <div>
                 <h2 className="font-display text-base">
                   Available Rolls
@@ -682,7 +682,7 @@ export default function Outward() {
 
             {/* SUMMARY */}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
               <div className="rounded-xl bg-canvas border border-ink-900/5 p-3">
                 <div className="text-xs text-ink-700/50">
@@ -778,7 +778,7 @@ export default function Outward() {
                     return (
                       <div
                         key={roll.id}
-                        className="px-3 py-2 flex items-center justify-between gap-3"
+                        className="px-3 py-2 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
 

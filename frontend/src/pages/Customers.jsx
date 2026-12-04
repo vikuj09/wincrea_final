@@ -372,7 +372,7 @@ export default function Customers() {
           "
         />
 
-        <div className="relative flex items-center justify-between gap-4">
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
 
           <div className="flex items-start gap-3">
 

@@ -611,7 +611,7 @@ export default function Adjustments() {
           pointer-events-none
         " />
 
-        <div className="relative flex items-center justify-between gap-4">
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
 
             <div className="
@@ -674,7 +674,7 @@ export default function Adjustments() {
           px-5 py-4 border-b border-ink-900/5
           bg-gradient-to-r from-white to-slate-50/60
         ">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-lg text-ink-900">
                 Inventory Adjustment
@@ -805,7 +805,7 @@ export default function Adjustments() {
 
             {/* LENGTHS */}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="
                 rounded-xl border border-ink-900/5
                 bg-white p-3 shadow-sm
@@ -844,7 +844,7 @@ export default function Adjustments() {
                 Adjustment Type
               </label>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {ADJUSTMENT_TYPES.map((type) => {
                   const active =
                     adjustmentType === type.value;
@@ -918,7 +918,7 @@ export default function Adjustments() {
               rounded-2xl border border-loom-200
               bg-gradient-to-br from-loom-50 to-white p-4
             ">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between">
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.1em] text-loom-700/60">
                     New Remaining Stock

@@ -86,7 +86,7 @@ const NAV = [
 ];
 
 
-export default function Sidebar() {
+export default function Sidebar({ mobile = false, onNavigate }) {
 
   const {
     currentUser,
@@ -117,7 +117,7 @@ export default function Sidebar() {
 
   return (
     <>
-      <aside className="w-60 shrink-0 bg-ink-950 text-canvas/90 flex flex-col h-screen sticky top-0">
+      <aside className={`${mobile ? 'w-full h-[100dvh]' : 'w-60 h-screen sticky top-0'} shrink-0 bg-ink-950 text-canvas/90 flex flex-col`}>
 
         {/* ====================================================
             BRANDING
@@ -172,8 +172,9 @@ export default function Sidebar() {
                 key={to}
                 to={to}
                 end={end}
+                onClick={onNavigate}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm mb-0.5 transition-colors ${
+                  `flex items-center gap-2.5 px-3 py-3 lg:py-2 rounded-sm text-sm mb-0.5 transition-colors ${
                     isActive
                       ? 'bg-loom-600/20 text-loom-300'
                       : 'text-canvas/70 hover:bg-canvas/5 hover:text-canvas'
