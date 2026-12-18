@@ -1,3 +1,5 @@
+import PIDetailsFields from '../components/common/PIDetailsFields';
+import { piTotals } from '../utils/piTotals';
 
 import React, { useMemo, useState, useEffect } from 'react';
 import {
@@ -80,6 +82,7 @@ export default function Outward() {
   const [selected, setSelected] = useState([]);
   const [customerId, setCustomerId] = useState('');
   const [note, setNote] = useState('');
+  const [invoiceDetails, setInvoiceDetails] = useState({ invoiceNumber: '', charges: [] });
 
   const [confirmation, setConfirmation] = useState(null);
   const [error, setError] = useState(null);
@@ -310,6 +313,7 @@ export default function Outward() {
 
       // Create DRAFT PI
       const result = await createProformaInvoice({
+        ...invoiceDetails,
         customerId: Number(customerId),
 
         invoiceDate: new Date()
@@ -346,6 +350,7 @@ export default function Outward() {
 
       setSelected([]);
       setNote('');
+      setInvoiceDetails({ invoiceNumber: '', charges: [] });
 
     } catch (err) {
       console.error('OUTWARD DRAFT ERROR:', err);
@@ -680,6 +685,8 @@ export default function Outward() {
               </p>
             </div>
 
+            <PIDetailsFields value={invoiceDetails} onChange={setInvoiceDetails} disabled={saving} />
+            <p className="text-sm font-semibold">Total amount: ₹{piTotals(selectedRolls.map(roll => ({ quantity: roll.remainingLength ?? roll.length, ratePerMeter: productMap[Number(roll.productId)]?.ratePerMeter })), invoiceDetails.charges).total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             {/* SUMMARY */}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

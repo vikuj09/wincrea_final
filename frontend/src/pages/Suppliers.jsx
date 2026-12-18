@@ -1,3 +1,5 @@
+import PIDetailsFields from '../components/common/PIDetailsFields';
+import { piTotals } from '../utils/piTotals';
 import { escapePrintData } from '../utils/escapePrintData';
 import { transactionItems } from '../utils/transactions';
 import React, {
@@ -25,7 +27,7 @@ import {
 } from 'lucide-react';
 
 import { useApp } from '../context/AppContext';
-import { updateProformaInvoiceRates } from '../api/proformaInvoiceApi';
+import { updateProformaInvoice } from '../api/proformaInvoiceApi';
 
 import DataTable from '../components/common/DataTable';
 import Badge from '../components/common/Badge';
@@ -252,29 +254,11 @@ function printPI(
       0
     );
 
-  const subtotal =
-    items.reduce(
-      (
-        sum,
-        item
-      ) =>
-        sum +
-        (
-          Number(
-            item.quantity || 0
-          ) *
-          Number(
-            item.ratePerMeter || 0
-          )
-        ),
-      0
-    );
+  const subtotal = piTotals(items).subtotal;
 
-  const gst =
-    subtotal * 0.05;
-
-  const grandTotal =
-    subtotal + gst;
+  const totals = piTotals(items, pi.charges || []);
+  const gst = totals.gst;
+  const grandTotal = totals.total;
 
 
   // ----------------------------------------------------------
@@ -390,7 +374,7 @@ function printPI(
         <meta charset="UTF-8" />
 
         <title>
-          ${pi.piNumber || 'PROFORMA INVOICE'}
+          ${pi.piNumber || 'PROFORMA INVOICE'} · ${pi.invoiceNumber || ''}
         </title>
 
         <style>
@@ -894,7 +878,7 @@ function printPI(
                     <td class="value">
 
                       ${
-                        pi.piNumber ||
+                        [pi.piNumber, pi.invoiceNumber].filter(Boolean).join(' / ') ||
                         '—'
                       }
 
@@ -1209,6 +1193,7 @@ function printPI(
               </tr>
 
 
+              ${totals.extraCharges.map(charge => `<tr><td colspan="5">${charge.name} (${charge.percent}%)</td><td class="number">${formatMoney(charge.amount)}</td></tr>`).join('')}
               <!-- GRAND TOTAL -->
 
               <tr
@@ -1517,6 +1502,7 @@ export default function Suppliers() {
     cancelProformaInvoice,
     loadProformaInvoiceById,
     loadProformaInvoices,
+    loadRolls,
 
     currentUser,
   } = useApp();
@@ -1541,12 +1527,11 @@ export default function Suppliers() {
     setViewPI,
   ] = useState(null);
 
+  const [editRollQuery, setEditRollQuery] = useState('');
   const [ratesDirty, setRatesDirty] = useState(false);
   const [rateError, setRateError] = useState('');
   const [savingRates, setSavingRates] = useState(false);
-  const viewSubtotal = (viewPI?.items || []).reduce(
-    (sum, item) => sum + Number(item.quantity || 0) * Number(item.ratePerMeter || 0), 0
-  );
+  const viewTotals = piTotals(viewPI?.items || [], viewPI?.charges || []);
   const money = (amount) => Number(amount).toLocaleString('en-IN', {
     style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
@@ -1555,13 +1540,19 @@ export default function Suppliers() {
     setSavingRates(true);
     setRateError('');
     try {
-      await updateProformaInvoiceRates(viewPI.id, viewPI.items.map(item => ({
-        id: item.id, ratePerMeter: item.ratePerMeter,
-      })));
+      await updateProformaInvoice(viewPI.id, {
+        customerId: viewPI.customerId,
+        invoiceNumber: viewPI.invoiceNumber,
+        invoiceDate: String(viewPI.invoiceDate || '').slice(0, 10),
+        remarks: viewPI.remarks || '',
+        charges: viewPI.charges || [],
+        items: viewPI.items,
+      });
+      setViewPI(await loadProformaInvoiceById(viewPI.id));
       setRatesDirty(false);
       await loadProformaInvoices();
     } catch (err) {
-      setRateError(err.message || 'Failed to save rates.');
+      setRateError(err.message || 'Failed to save PI.');
     } finally {
       setSavingRates(false);
     }
@@ -2121,7 +2112,8 @@ export default function Suppliers() {
   function openPIModal() {
 
     setPiForm({
-
+      invoiceNumber: '',
+      charges: [],
       customerId:
         customers[0]?.id ||
         '',
@@ -2316,7 +2308,8 @@ export default function Suppliers() {
 
       const result =
         await createProformaInvoice({
-
+          invoiceNumber: piForm.invoiceNumber,
+          charges: piForm.charges || [],
           customerId:
             Number(
               piForm.customerId
@@ -2590,10 +2583,8 @@ export default function Suppliers() {
 
       setError('');
 
-      const fullPI =
-        await loadProformaInvoiceById(
-          pi.id
-        );
+      const [fullPI] = await Promise.all([loadProformaInvoiceById(pi.id), loadRolls()]);
+      setEditRollQuery('');
 
       setRatesDirty(false);
       setRateError('');
@@ -2731,25 +2722,7 @@ export default function Suppliers() {
 
       render: (pi) => {
 
-        const subtotal =
-          (
-            pi.items || []
-          ).reduce(
-            (
-              sum,
-              item
-            ) =>
-              sum +
-              Number(
-                item.quantity || 0
-              ) *
-              Number(
-                item.ratePerMeter || 0
-              ),
-            0
-          );
-
-        return money(subtotal * 1.05);
+        return money(piTotals(pi.items || [], pi.charges || []).total);
       },
     },
 
@@ -2776,6 +2749,8 @@ export default function Suppliers() {
       ),
     },
 
+
+    { key: 'invoiceNumber', header: 'Invoice Number', sortable: true, render: pi => pi.invoiceNumber || '—' },
 
     // --------------------------------------------------------
     // ONLY VIEW + CONFIRM/CANCEL
@@ -2813,6 +2788,7 @@ export default function Suppliers() {
             'DRAFT' && (
 
             <>
+              <button type="button" className="btn-ghost" title="Edit draft PI" aria-label="Edit draft PI" onClick={() => handleViewPI(pi)}><Pencil size={15} /></button>
 
               <button
                 type="button"
@@ -3656,7 +3632,9 @@ export default function Suppliers() {
 
 
             <div className="p-5 overflow-y-auto">
-
+              <div className="mb-5">{error && <p role="alert" className="text-red-600 mb-3">{error}</p>}<PIDetailsFields value={piForm} onChange={setPiForm} disabled={saving} />
+                <p className="text-sm font-semibold mt-3">Total amount: {money(piTotals(rolls.filter(roll => piForm.selectedRolls.includes(Number(roll.id))).map(roll => ({ quantity: getRollRemaining(roll), ratePerMeter: productMap[Number(roll.productId)]?.ratePerMeter })), piForm.charges || []).total)}</p>
+              </div>
               <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
 
 
@@ -4387,7 +4365,7 @@ export default function Suppliers() {
                   type="button"
                   className="btn-secondary"
                   disabled={ratesDirty || savingRates}
-                  title={ratesDirty ? "Save rates before printing" : undefined}
+                  title={ratesDirty ? "Save PI changes before printing" : undefined}
                   onClick={() =>
                     printPI(
                       viewPI,
@@ -4430,6 +4408,26 @@ export default function Suppliers() {
 
 
               {/* CUSTOMER */}
+
+              {viewPI.status === 'DRAFT' ? <section className="space-y-4 rounded-xl border p-3">
+                <h3 className="font-display text-lg">Edit draft PI</h3>
+                <PIDetailsFields value={viewPI} disabled={savingRates || saving} onChange={next => { setViewPI(next); setRatesDirty(true); }} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="text-sm">Customer<select className="input" value={viewPI.customerId} disabled={savingRates || saving} onChange={e => { setViewPI({ ...viewPI, customerId: Number(e.target.value) }); setRatesDirty(true); }}>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+                  <label className="text-sm">Invoice date<input className="input" type="date" value={String(viewPI.invoiceDate || '').slice(0, 10)} disabled={savingRates || saving} onChange={e => { setViewPI({ ...viewPI, invoiceDate: e.target.value }); setRatesDirty(true); }} /></label>
+                </div>
+                <label className="block text-sm">Remarks<textarea className="input" maxLength={1000} value={viewPI.remarks || ''} disabled={savingRates || saving} onChange={e => { setViewPI({ ...viewPI, remarks: e.target.value }); setRatesDirty(true); }} /></label>
+                <label className="block text-sm">Add available rolls<input className="input" placeholder="Search SKU or roll number" value={editRollQuery} onChange={e => setEditRollQuery(e.target.value)} /></label>
+                <div className="max-h-48 overflow-y-auto space-y-2">
+                  {rolls.filter(roll => String(roll.status).toUpperCase() === 'AVAILABLE' && getRollRemaining(roll) > 0 && !(viewPI.items || []).some(item => Number(item.rollId) === Number(roll.id)) && `${getRollNumber(roll)} ${productMap[Number(roll.productId)]?.sku || ''}`.toLowerCase().includes(editRollQuery.trim().toLowerCase())).map(roll => <div key={roll.id} className="flex flex-wrap justify-between gap-2 text-sm border-b py-2">
+                    <span>{getRollNumber(roll)} · {productMap[Number(roll.productId)]?.sku} · {getRollRemaining(roll)} m</span>
+                    <button type="button" className="btn-secondary" disabled={savingRates || saving} onClick={() => {
+                      const product = productMap[Number(roll.productId)];
+                      setViewPI(previous => ({ ...previous, items: [...previous.items, { id: `new-${roll.id}`, rollId: Number(roll.id), rollNumber: getRollNumber(roll), productId: Number(roll.productId), sku: product?.sku || '', productName: product?.name || '', color: product?.color || '', quantity: getRollRemaining(roll), ratePerMeter: Number(product?.ratePerMeter || 0) }] })); setRatesDirty(true);
+                    }}>Add roll</button>
+                  </div>)}
+                </div>
+              </section> : <p className="text-sm">Invoice number: <strong>{viewPI.invoiceNumber || '—'}</strong></p>}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
 
@@ -4576,6 +4574,7 @@ export default function Suppliers() {
                             </td>
 
                             <td className="table-cell">
+                              {viewPI.status === 'DRAFT' && <button type="button" className="btn-secondary mb-2" disabled={savingRates || saving} onClick={() => { setViewPI(previous => ({ ...previous, items: previous.items.filter(row => row.id !== item.id) })); setRatesDirty(true); }}>Remove roll</button>}
                               {viewPI.status === 'DRAFT' ? (
                                 <input
                                   type="number"
@@ -4622,15 +4621,16 @@ export default function Suppliers() {
                     <tfoot className="border-t border-ink-900/10">
                       <tr>
                         <th colSpan={6} className="table-cell text-right">Subtotal</th>
-                        <td className="table-cell font-medium">{money(viewSubtotal)}</td>
+                        <td className="table-cell font-medium">{money(viewTotals.subtotal)}</td>
                       </tr>
                       <tr>
                         <th colSpan={6} className="table-cell text-right">GST (5%)</th>
-                        <td className="table-cell">{money(viewSubtotal * 0.05)}</td>
+                        <td className="table-cell">{money(viewTotals.gst)}</td>
                       </tr>
+                      {viewTotals.extraCharges.map((charge, index) => <tr key={index}><th colSpan={6} className="table-cell text-right">{charge.name} ({charge.percent}%)</th><td className="table-cell">{money(charge.amount)}</td></tr>)}
                       <tr className="bg-loom-50">
                         <th colSpan={6} className="table-cell text-right">Total amount</th>
-                        <td className="table-cell font-semibold">{money(viewSubtotal * 1.05)}</td>
+                        <td className="table-cell font-semibold">{money(viewTotals.total)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -4643,15 +4643,15 @@ export default function Suppliers() {
               {rateError && <p role="alert" className="text-sm text-red-600">{rateError}</p>}
               {viewPI.status === 'CONFIRMED' && (
                 <p className="text-sm text-ink-700/60">
-                  Rates are locked because this PI has been confirmed.
+                  This PI is confirmed. Its details, rolls, rates and charges are locked.
                 </p>
               )}
               {viewPI.status === 'DRAFT' && (
                 <div className="flex justify-end items-center gap-3">
-                  {ratesDirty && <span className="text-sm text-ink-700/60">Unsaved rate changes</span>}
+                  {ratesDirty && <span className="text-sm text-ink-700/60">Unsaved PI changes</span>}
                   <button type="button" className="btn-primary" onClick={saveRates}
                     disabled={!ratesDirty || savingRates || saving}>
-                    {savingRates ? 'Saving rates…' : 'Save rates'}
+                    {savingRates ? 'Saving PI…' : 'Save PI changes'}
                   </button>
                 </div>
               )}

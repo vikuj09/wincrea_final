@@ -104,7 +104,7 @@ export default function SharedRollInventory() {
 
         setRolls(
           Array.isArray(data.data)
-            ? data.data
+            ? data.data.filter(roll => Number(roll.remaining_length) > 0)
             : []
         );
 

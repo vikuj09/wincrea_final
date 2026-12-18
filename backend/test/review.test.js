@@ -202,3 +202,75 @@ test('PI rates can be saved only while the locked invoice is still a draft', asy
     else { assert.equal(res.statusCode, 409); assert.equal(writes, 0); assert(rolledBack); assert(!committed); }
   }
 });
+
+test('PI details normalize invoice numbers and reject invalid charges', () => {
+  const { validateDetails } = require('../src/utils/piDetails');
+  assert.deepEqual(validateDetails({ invoiceNumber: ' inv/001 ', charges: [{ name: ' Freight ', percent: '2.5' }] }), { invoiceNumber: 'INV/001', charges: [{ name: 'Freight', percent: 2.5 }] });
+  for (const value of ['', '<script>', 'A'.repeat(51)]) assert.throws(() => validateDetails({ invoiceNumber: value }));
+  for (const charge of [{ name: '', percent: 2 }, { name: 'Fee', percent: -1 }, { name: 'Fee', percent: 101 }, { name: 'Fee', percent: '' }, { name: 'Fee', percent: 1.234 }]) assert.throws(() => validateDetails({ invoiceNumber: 'INV-1', charges: [charge] }));
+});
+
+test('editing a PI is atomic, draft-only and revalidates whole available rolls', async () => {
+  const { updateProformaInvoice } = require('../src/controllers/proformaInvoiceController');
+  const body = { invoiceNumber: 'INV-2', customerId: 1, invoiceDate: '2026-12-18', remarks: '', charges: [{ name: 'Freight', percent: 2 }], items: [{ rollId: 2, productId: 3, quantity: 30, ratePerMeter: 100 }] };
+  for (const scenario of ['success', 'confirmed', 'cancelled', 'empty', 'quantity', 'duplicateNumber', 'insertFailure']) {
+    const writes = []; let committed = false, rolledBack = false, released = false;
+    pool.getConnection = async () => ({
+      beginTransaction: async () => {}, commit: async () => { committed = true; }, rollback: async () => { rolledBack = true; }, release: () => { released = true; },
+      query: async (sql, values) => {
+        if (sql.startsWith('SELECT id, status')) return [[{ id: 1, status: scenario === 'confirmed' ? 'CONFIRMED' : scenario === 'cancelled' ? 'CANCELLED' : 'DRAFT' }]];
+        if (sql.includes('FROM customers')) return [[{ id: 1 }]];
+        if (sql.includes('FROM rolls')) return [[{ id: 2, product_id: 3, remaining_length: scenario === 'quantity' ? 20 : 30, status: scenario === 'empty' ? 'EMPTY' : 'AVAILABLE' }]];
+        writes.push({ sql, values });
+        if (scenario === 'duplicateNumber' && sql.startsWith('UPDATE proforma_invoices')) throw Object.assign(new Error('duplicate'), { code: 'ER_DUP_ENTRY' });
+        if (scenario === 'insertFailure' && sql.startsWith('INSERT')) throw new Error('write failed');
+        return [{ affectedRows: 1 }];
+      },
+    });
+    const res = response(); await updateProformaInvoice({ params: { id: '1' }, body }, res);
+    assert(released, scenario);
+    if (scenario === 'success') { assert.equal(res.statusCode, 200); assert(committed); assert.equal(writes.length, 3); assert(writes.every(w => !w.sql.startsWith('UPDATE rolls'))); }
+    else { assert(res.statusCode >= 400, scenario); assert(rolledBack); assert(!committed); }
+    if (['confirmed', 'cancelled', 'empty', 'quantity'].includes(scenario)) assert.equal(writes.length, 0, scenario);
+  }
+  for (const change of [{ items: [] }, { items: [body.items[0], body.items[0]] }, { invoiceDate: '2026-02-30' }]) {
+    pool.getConnection = async () => { throw new Error('Validation should happen first'); };
+    const res = response(); await updateProformaInvoice({ params: { id: '1' }, body: { ...body, ...change } }, res);
+    assert.equal(res.statusCode, 400); assert.doesNotMatch(res.data.message, /Validation should/);
+  }
+});
+
+test('new PI stores invoice number and charges and duplicate numbers return a useful error', async () => {
+  const { createProformaInvoice } = require('../src/controllers/proformaInvoiceController');
+  let header;
+  pool.getConnection = async () => ({ beginTransaction: async () => {}, rollback: async () => {}, release: () => {}, query: async (sql, values) => {
+    if (sql.includes('FROM customers')) return [[{ id: 1 }]];
+    if (sql.includes('INSERT INTO proforma_invoices')) { header = { sql, values }; throw Object.assign(new Error('duplicate'), { code: 'ER_DUP_ENTRY' }); }
+    throw new Error('Unexpected query');
+  } });
+  const res = response();
+  await createProformaInvoice({ user: { userId: 1 }, body: { customerId: 1, invoiceNumber: 'CUSTOM-1', charges: [{ name: 'Handling', percent: 3 }], items: [{ rollId: 1 }] } }, res);
+  assert.equal(res.statusCode, 400); assert.match(res.data.message, /already in use/);
+  assert.match(header.sql, /invoice_number/); assert.equal(header.values[0], 'CUSTOM-1'); assert.deepEqual(JSON.parse(header.values[1]), [{ name: 'Handling', percent: 3 }]);
+});
+
+test('public share queries exclude empty rolls and products without positive stock', async () => {
+  const { getSharedData } = require('../src/controllers/shareController');
+  for (const resource of ['ROLLS', 'PRODUCTS']) {
+    let inventorySQL = '';
+    pool.query = async sql => {
+      if (sql.includes('FROM share_links')) return [[{ id: 1, resource_type: resource, is_active: 1 }]];
+      inventorySQL = sql; return [[]];
+    };
+    const res = response(); await getSharedData({ params: { token: 'fixture' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.match(inventorySQL, resource === 'ROLLS' ? /WHERE r.remaining_length > 0/ : /HAVING stock > 0/);
+  }
+});
+
+test('invoice number suggestion skips an already-used number', async () => {
+  const { suggestInvoiceNumber } = require('../src/controllers/proformaInvoiceController');
+  pool.query = async (sql, values) => sql.includes('MAX(id)') ? [[{ next_id: 3 }]] : [values[0] === 'INV-00003' ? [{ id: 1 }] : []];
+  const res = response(); await suggestInvoiceNumber({}, res);
+  assert.deepEqual(res.data, { suggestion: 'INV-00004' });
+});

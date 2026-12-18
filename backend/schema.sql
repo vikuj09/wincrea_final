@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
 CREATE TABLE IF NOT EXISTS proforma_invoices (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     pi_number       VARCHAR(50)     NOT NULL UNIQUE,
+    invoice_number  VARCHAR(50)     NULL UNIQUE,
+    charges         JSON            NULL,
     customer_id     INT             NOT NULL,
     status          ENUM('DRAFT','CONFIRMED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
     confirmed_at    TIMESTAMP       NULL,

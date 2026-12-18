@@ -902,6 +902,8 @@ export function AppProvider({ children }) {
                     pi.customerName ??
                     '',
 
+                  invoiceNumber: pi.invoiceNumber || '',
+                  charges: pi.charges || [],
                   status:
                     pi.status || 'DRAFT',
 
@@ -2335,6 +2337,8 @@ export function AppProvider({ children }) {
   const createProformaInvoice =
     useCallback(
       async ({
+        invoiceNumber,
+        charges,
         customerId,
         invoiceDate,
         remarks,
@@ -2366,6 +2370,8 @@ export function AppProvider({ children }) {
 
         const result =
           await createProformaInvoiceApi({
+            invoiceNumber,
+            charges,
 
             customerId:
               Number(

@@ -69,3 +69,23 @@ New transaction and purchase-order numbers use database IDs, so gaps and a jump
 from older per-type numbering are expected. Returns are limited to outstanding
 quantity from the roll's latest dispatch and available physical capacity; damaged
 stock is not counted as dispatched stock.
+
+## Draft PI editing, charges and invoice numbers
+
+Migration `backend/migrations/002_pi_details.sql` was applied to the existing Aiven
+database with user approval on 18 December 2026. For other environments, apply it
+once before releasing this update. Check `information_schema.COLUMNS` and
+`SHOW INDEX FROM proforma_invoices` first; do not rerun an already applied migration.
+It adds nullable `invoice_number` and `charges` fields plus a unique index. Existing
+PIs keep NULL invoice numbers and no charges; no historical numbers are invented.
+New PIs require a user-entered invoice number, normalized to uppercase. Suggestions
+are hints only; the database unique index resolves concurrent submissions.
+
+Deploy frontend and backend together after the migration. Drafts can be edited
+through the PI edit/eye dialog. Each extra charge is rounded to two decimals and
+calculated independently from the fabric subtotal. Existing 5% GST remains on the
+fabric subtotal; extra charges are added separately. List, modal and printed totals
+share one calculation. Confirmed and cancelled PIs cannot be edited.
+
+Public share endpoints now omit zero-length rolls and products with zero positive
+remaining stock. Private inventory and historical PIs retain those records.

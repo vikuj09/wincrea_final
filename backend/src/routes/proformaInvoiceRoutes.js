@@ -4,6 +4,8 @@ const router =
   express.Router();
 
 const {
+  updateProformaInvoice,
+  suggestInvoiceNumber,
   getProformaInvoices,
   getProformaInvoiceById,
   createProformaInvoice,
@@ -14,6 +16,8 @@ const {
   require('../controllers/proformaInvoiceController');
 
 const { authenticateToken } = require('../middleware/authMiddleware');
+router.get('/suggest-number', authenticateToken, suggestInvoiceNumber);
+router.put('/:id', authenticateToken, updateProformaInvoice);
 router.patch('/:id/rates', authenticateToken, updateProformaInvoiceRates);
 
 

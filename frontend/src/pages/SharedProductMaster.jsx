@@ -64,7 +64,7 @@ export default function SharedProductMaster() {
         }
 
         setProducts(
-          Array.isArray(data.data) ? data.data : []
+          Array.isArray(data.data) ? data.data.filter(product => Number(product.stock) > 0) : []
         );
 
       } catch (err) {

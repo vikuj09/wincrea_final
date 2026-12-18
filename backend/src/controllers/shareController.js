@@ -342,6 +342,8 @@ async function getSharedData(req, res) {
                         p.rate_per_meter,
                         p.reorder_level
 
+                    HAVING stock > 0
+
                     ORDER BY
                         p.sku ASC
                     `
@@ -416,6 +418,8 @@ async function getSharedData(req, res) {
 
                     LEFT JOIN products p
                         ON p.id = r.product_id
+
+                    WHERE r.remaining_length > 0
 
                     ORDER BY
                         r.created_at DESC,

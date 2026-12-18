@@ -74,11 +74,12 @@ test('partial returns remain selectable and use the server return allowance', as
 
 test('printing escapes malicious names, colours, addresses and remarks', async () => {
   const { escapePrintData } = await import('../src/utils/escapePrintData.js');
+  const { piTotals } = await import('../src/utils/piTotals.js');
   const payload = '<img src=x onerror="alert(1)">'; let html = '';
   const popup = { document: { open() {}, close() {}, write(value) { html += value; } } };
-  const pi = { piNumber: 'PI-1', remarks: payload, items: [{ productName: payload, color: payload, quantity: 2, ratePerMeter: 10 }] };
+  const pi = { piNumber: 'PI-1', invoiceNumber: payload, charges: [{ name: payload, percent: 2 }], remarks: payload, items: [{ productName: payload, color: payload, quantity: 2, ratePerMeter: 10 }] };
   vm.runInNewContext(extract('pages/Suppliers.jsx', 'printPI', 'FunctionDeclaration') + '; printPI(pi, customer);', {
-    escapePrintData, pi, customer: { name: payload, address: payload }, formatDate: () => '',
+    piTotals, escapePrintData, pi, customer: { name: payload, address: payload }, formatDate: () => '',
     window: { open: () => popup, location: { origin: 'https://example.invalid' } },
   });
   assert(!html.includes(payload)); assert(html.includes('&lt;img'));

@@ -225,3 +225,12 @@ export async function cancelProformaInvoice(
     response
   );
 }
+
+export async function updateProformaInvoice(id, payload) {
+  return parseResponse(await fetch(`${API_BASE}/proforma-invoices/${id}`, {
+    method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(payload),
+  }));
+}
+export async function suggestInvoiceNumber() {
+  return parseResponse(await fetch(`${API_BASE}/proforma-invoices/suggest-number`, { headers: getAuthHeaders() }));
+}

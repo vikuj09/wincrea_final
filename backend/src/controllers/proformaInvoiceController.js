@@ -1,3 +1,4 @@
+const { validateDetails, parseCharges } = require('../utils/piDetails');
 const { temporaryNumber, finalizeNumber } = require('../utils/documentNumbers');
 const pool = require('../config/db');
 
@@ -23,6 +24,8 @@ async function getProformaInvoices(req, res) {
       SELECT
         pi.id,
         pi.pi_number,
+        pi.invoice_number,
+        pi.charges,
         pi.customer_id,
         c.name AS customer_name,
 
@@ -91,6 +94,8 @@ async function getProformaInvoices(req, res) {
         map.set(row.id, {
           id: row.id,
           piNumber: row.pi_number,
+          invoiceNumber: row.invoice_number || '',
+          charges: parseCharges(row.charges),
 
           customerId: row.customer_id,
           customerName: row.customer_name || '',
@@ -187,6 +192,8 @@ async function getProformaInvoiceById(
       SELECT
         pi.id,
         pi.pi_number,
+        pi.invoice_number,
+        pi.charges,
         pi.customer_id,
 
         c.name AS customer_name,
@@ -271,6 +278,8 @@ async function getProformaInvoiceById(
 
     const result = {
       id: first.id,
+      invoiceNumber: first.invoice_number || '',
+      charges: parseCharges(first.charges),
 
       piNumber:
         first.pi_number,
@@ -414,6 +423,7 @@ async function createProformaInvoice(
 ) {
   let connection;
   try {
+    const details = validateDetails(req.body);
     connection = await pool.getConnection();
     const {
       customerId,
@@ -515,6 +525,8 @@ async function createProformaInvoice(
       await connection.query(
         `
         INSERT INTO proforma_invoices (
+          invoice_number,
+          charges,
           pi_number,
           customer_id,
           status,
@@ -522,9 +534,11 @@ async function createProformaInvoice(
           remarks,
           created_by
         )
-        VALUES (?, ?, 'DRAFT', ?, ?, ?)
+        VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?)
         `,
         [
+          details.invoiceNumber,
+          JSON.stringify(details.charges),
           tempPiNumber,
 
           Number(
@@ -778,7 +792,7 @@ async function createProformaInvoice(
     res.status(400).json({
       success: false,
       message:
-        error.message ||
+        (error.code === 'ER_DUP_ENTRY' ? 'This invoice number is already in use. Choose another.' : error.message) ||
         'Failed to create proforma invoice',
     });
   } finally {
@@ -1391,7 +1405,70 @@ async function updateProformaInvoiceRates(req, res) {
   }
 }
 
+
+// Replace a draft atomically; confirmation and editing serialize on the PI row.
+async function updateProformaInvoice(req, res) {
+  let connection;
+  try {
+    const id = Number(req.params.id);
+    const details = validateDetails(req.body);
+    const { items, customerId, invoiceDate, remarks } = req.body;
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(Number(customerId)) || Number(customerId) <= 0) throw new Error('Invalid PI or customer.');
+    if (!Array.isArray(items) || !items.length || items.length > 1000) throw new Error('Select between 1 and 1000 rolls.');
+    if (typeof invoiceDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate) || Number.isNaN(Date.parse(invoiceDate)) || new Date(invoiceDate).toISOString().slice(0, 10) !== invoiceDate) throw new Error('Enter a valid invoice date.');
+    if (typeof remarks !== 'string' || remarks.length > 1000) throw new Error('Remarks must be at most 1000 characters.');
+    const seen = new Set();
+    for (const item of items) {
+      const rollId = Number(item.rollId), rate = Number(item.ratePerMeter);
+      if (!Number.isInteger(rollId) || rollId <= 0 || seen.has(rollId)) throw new Error('Select valid rolls without duplicates.');
+      if (item.ratePerMeter === '' || item.ratePerMeter == null || !Number.isFinite(rate) || rate < 0 || rate > 99999999.99 || Math.abs(rate * 100 - Math.round(rate * 100)) > 0.00001) throw new Error('Enter valid rates with up to two decimals.');
+      seen.add(rollId);
+    }
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [headers] = await connection.query('SELECT id, status, updated_at FROM proforma_invoices WHERE id = ? FOR UPDATE', [id]);
+    if (!headers.length) { await connection.rollback(); return res.status(404).json({ message: 'PI not found.' }); }
+    if (headers[0].status !== 'DRAFT') { await connection.rollback(); return res.status(409).json({ message: 'Only draft PIs can be edited.' }); }
+    const [customers] = await connection.query('SELECT id FROM customers WHERE id = ?', [customerId]);
+    if (!customers.length) throw new Error('Customer not found.');
+    const validated = [];
+    for (const item of [...items].sort((a, b) => Number(a.rollId) - Number(b.rollId))) {
+      const [rows] = await connection.query('SELECT id, product_id, remaining_length, status FROM rolls WHERE id = ? FOR UPDATE', [item.rollId]);
+      const roll = rows[0];
+      if (!roll || roll.status !== 'AVAILABLE' || Number(roll.remaining_length) <= 0) throw new Error(`Roll ${item.rollId} is no longer available.`);
+      if (Number(roll.product_id) !== Number(item.productId) || !Number.isFinite(Number(item.quantity)) || Math.abs(Number(item.quantity) - Number(roll.remaining_length)) > 0.0001) throw new Error(`Roll ${item.rollId} has changed. Reload the PI and select the whole roll again.`);
+      validated.push({ ...item, quantity: Number(roll.remaining_length) });
+    }
+    await connection.query('UPDATE proforma_invoices SET invoice_number = ?, charges = ?, customer_id = ?, invoice_date = ?, remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [details.invoiceNumber, JSON.stringify(details.charges), customerId, invoiceDate, remarks, id]);
+    await connection.query('DELETE FROM proforma_invoice_items WHERE proforma_invoice_id = ?', [id]);
+    for (const item of validated) {
+      await connection.query('INSERT INTO proforma_invoice_items (proforma_invoice_id, roll_id, product_id, quantity, rate_per_meter) VALUES (?, ?, ?, ?, ?)', [id, item.rollId, item.productId, item.quantity, item.ratePerMeter]);
+    }
+    await connection.commit();
+    res.json({ success: true, id });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    res.status(error.code === 'ER_DUP_ENTRY' ? 409 : 400).json({ message: error.code === 'ER_DUP_ENTRY' ? 'This invoice number is already in use. Choose another.' : error.message || 'Could not save PI.' });
+  } finally { if (connection) connection.release(); }
+}
+
+async function suggestInvoiceNumber(req, res) {
+  try {
+    const [rows] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM proforma_invoices');
+    let next = Number(rows[0].next_id);
+    let suggestion;
+    do {
+      suggestion = `INV-${String(next++).padStart(5, '0')}`;
+      const [used] = await pool.query('SELECT id FROM proforma_invoices WHERE invoice_number = ? LIMIT 1', [suggestion]);
+      if (!used.length) break;
+    } while (true);
+    res.json({ suggestion });
+  } catch { res.status(500).json({ message: 'Unable to suggest an invoice number.' }); }
+}
+
 module.exports = {
+  updateProformaInvoice,
+  suggestInvoiceNumber,
   updateProformaInvoiceRates,
   getProformaInvoices,
   getProformaInvoiceById,
