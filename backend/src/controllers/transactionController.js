@@ -1,3 +1,4 @@
+const { transactionRows } = require('./documentRows');
 const pool = require('../config/db');
 
 
@@ -8,7 +9,7 @@ const pool = require('../config/db');
 async function getTransactions(req, res) {
     try {
 
-        const [rows] = await pool.query(`
+        const [rows] = pool.dialect === 'postgres' ? [await transactionRows(pool)] : await pool.query(`
             SELECT
                 t.id,
                 t.transaction_number,

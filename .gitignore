@@ -11,9 +11,7 @@ node_modules/
 
 # Build output
 dist/
-.env
-.env.*
-!.env.example
-ca.pem
+
+# Private database exports
+private-backups/
 .DS_Store
-node_modules/

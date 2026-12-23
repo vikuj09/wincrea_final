@@ -7,68 +7,36 @@ const pool = require('../config/db');
 const getRolls = async (req, res) => {
     try {
         const [rolls] = await pool.query(`
-           SELECT
-    r.id,
-    r.roll_id,
-    r.product_id,
-    r.original_length,
-    r.remaining_length,
-    r.status,
-    r.created_at,
-    r.updated_at,
+WITH latest AS (
+    SELECT i.roll_id, MAX(t.id) AS transaction_id
+    FROM transaction_items i
+    JOIN transactions t ON t.id = i.transaction_id
+    WHERE t.transaction_type = 'OUTWARD'
+    GROUP BY i.roll_id
+), returned AS (
+    SELECT i.roll_id, SUM(i.quantity) AS quantity
+    FROM transaction_items i
+    JOIN transactions t ON t.id = i.transaction_id
+    JOIN latest l ON l.roll_id = i.roll_id AND t.id > l.transaction_id
+    WHERE t.transaction_type = 'RETURN'
+    GROUP BY i.roll_id
+)
+SELECT
+    r.id, r.roll_id, r.product_id, r.original_length, r.remaining_length,
+    r.status, r.created_at, r.updated_at,
     r.batch, r.rack, r.bin, r.supplier_id, r.inward_date, r.hold_reason,
-
     outward.quantity AS outward_quantity,
-    outward.customer_id,
-    outward.customer_name,
-    outward.dispatched_at,
+    t.customer_id, c.name AS customer_name, t.created_at AS dispatched_at,
     GREATEST(0, LEAST(
       r.original_length - r.remaining_length,
-      COALESCE(outward.quantity, 0) - COALESCE((
-        SELECT SUM(return_item.quantity)
-        FROM transaction_items return_item
-        JOIN transactions return_tx ON return_tx.id = return_item.transaction_id
-        WHERE return_item.roll_id = r.id
-          AND return_tx.transaction_type = 'RETURN'
-          AND return_tx.id > outward.transaction_id
-      ), 0)
+      COALESCE(outward.quantity, 0) - COALESCE(returned.quantity, 0)
     )) AS returnable_quantity
-
 FROM rolls r
-
-LEFT JOIN (
-    SELECT
-        ti.roll_id,
-        t.id AS transaction_id,
-        ti.quantity,
-        t.customer_id,
-        c.name AS customer_name,
-        t.created_at AS dispatched_at
-
-    FROM transaction_items ti
-
-    INNER JOIN transactions t
-        ON t.id = ti.transaction_id
-
-    LEFT JOIN customers c
-        ON c.id = t.customer_id
-
-    WHERE t.transaction_type = 'OUTWARD'
-
-      AND t.id = (
-          SELECT MAX(t2.id)
-          FROM transaction_items ti2
-
-          INNER JOIN transactions t2
-              ON t2.id = ti2.transaction_id
-
-          WHERE ti2.roll_id = ti.roll_id
-            AND t2.transaction_type = 'OUTWARD'
-      )
-
-) outward
-    ON outward.roll_id = r.id
-
+LEFT JOIN latest l ON l.roll_id = r.id
+LEFT JOIN transaction_items outward ON outward.roll_id = r.id AND outward.transaction_id = l.transaction_id
+LEFT JOIN transactions t ON t.id = l.transaction_id
+LEFT JOIN customers c ON c.id = t.customer_id
+LEFT JOIN returned ON returned.roll_id = r.id
 ORDER BY r.id DESC;
         `);
 

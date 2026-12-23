@@ -106,6 +106,8 @@ test('DB acquisition failures produce handled responses', async () => {
 
 test('TLS supports inline CA without disabling verification', () => {
   const { databaseTLS } = require('../src/config/tls');
+  assert.deepEqual(databaseTLS({ DB_HOST: 'gateway.tidbcloud.com', DB_SSL_CA: 'old CA', DB_SSL: 'false' }),
+    { rejectUnauthorized: true, verifyIdentity: true });
   assert.deepEqual(databaseTLS({ DB_SSL_CA: 'line1\\nline2' }), { ca: 'line1\nline2', rejectUnauthorized: true });
   assert.equal(databaseTLS({ DB_SSL: 'false' }), undefined);
 });
@@ -264,7 +266,7 @@ test('public share queries exclude empty rolls and products without positive sto
     };
     const res = response(); await getSharedData({ params: { token: 'fixture' } }, res);
     assert.equal(res.statusCode, 200);
-    assert.match(inventorySQL, resource === 'ROLLS' ? /WHERE r.remaining_length > 0/ : /HAVING stock > 0/);
+    assert.match(inventorySQL, resource === 'ROLLS' ? /WHERE r.remaining_length > 0/ : /HAVING SUM\(CASE WHEN r.remaining_length > 0 THEN r.remaining_length ELSE 0 END\) > 0/);
   }
 });
 
@@ -273,4 +275,36 @@ test('invoice number suggestion skips an already-used number', async () => {
   pool.query = async (sql, values) => sql.includes('MAX(id)') ? [[{ next_id: 3 }]] : [values[0] === 'INV-00003' ? [{ id: 1 }] : []];
   const res = response(); await suggestInvoiceNumber({}, res);
   assert.deepEqual(res.data, { suggestion: 'INV-00004' });
+});
+
+test('dashboard authenticates once and returns compact stock and movement totals', async () => {
+  const start = Date.now() - 3600000;
+  const url = '/api/dashboard?start=' + start + '&end=' + (start + 86400000);
+  const token = jwt.sign({userId: 8}, process.env.JWT_SECRET);
+  const calls = [];
+  pool.query = async (sql, values) => {
+    calls.push(sql);
+    if (sql.includes('FROM users')) return [[{id: 8, role: 'STAFF', is_active: 1, email_verified: 1, approval_status: 'APPROVED'}]];
+    if (sql.includes('FROM products')) {
+      assert.equal(+values[0], start);
+      return [[{id: 10, sku: 'A', reorder_level: 10, meters: '34.50', rolls: '2', received: '3', received_meters: '56.00'},
+        {id: 11, sku: 'B', reorder_level: 20, meters: '0', rolls: '0', received: '0', received_meters: '0'}]];
+    }
+    assert.equal(values[1]-values[0], 30*86400000);
+    return [[10,11].map(product_id=>({product_id, transaction_type:'OUTWARD', created_at:new Date(start),
+      total_rolls:'2', total_quantity:'12.50', sold:'12.50'}))];
+  };
+  assert.equal((await request('GET',url)).status,401);
+  assert.equal(calls.length,0);
+  const {status,data} = await request('GET',url,{},token);
+  assert.equal(status,200);
+  assert.equal(calls.length,3);
+  assert.deepEqual(data.stock,{meters:34.5,rolls:2});
+  assert.deepEqual(data.todayIn,{meters:56,rolls:3});
+  assert.equal(data.transactions.length,1);
+  assert.equal(data.transactions[0].total_rolls,4);
+  assert.equal(data.transactions[0].total_quantity,25);
+  assert.equal(data.topSellers.length,2);
+  assert.equal(data.products.length,2);
+  assert.equal((await request('GET','/api/dashboard',{},token)).status,400);
 });

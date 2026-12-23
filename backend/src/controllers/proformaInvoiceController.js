@@ -1,3 +1,4 @@
+const { invoiceRows } = require('./documentRows');
 const { validateDetails, parseCharges } = require('../utils/piDetails');
 const { temporaryNumber, finalizeNumber } = require('../utils/documentNumbers');
 const pool = require('../config/db');
@@ -20,7 +21,7 @@ function generateTemporaryPINumber() {
 
 async function getProformaInvoices(req, res) {
   try {
-    const [rows] = await pool.query(`
+    const [rows] = pool.dialect === 'postgres' ? [await invoiceRows(pool)] : await pool.query(`
       SELECT
         pi.id,
         pi.pi_number,

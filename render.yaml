@@ -4,23 +4,11 @@ services:
     runtime: node
     rootDir: backend
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
-      - key: DB_HOST
-        sync: false
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
-      - key: DB_NAME
-        sync: false
-      - key: DB_PORT
-        sync: false
-      - key: DB_SSL
-        value: "true"
-      - key: DB_SSL_CA
+      - key: SUPABASE_DB_PASSWORD
         sync: false
       - key: JWT_SECRET
         generateValue: true

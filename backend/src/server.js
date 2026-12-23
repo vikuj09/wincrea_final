@@ -1,16 +1,22 @@
 
-require('dotenv').config();
+if (process.env.WINCREA_SUPABASE_TEST !== '1') require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
 
 const app = express();
+const compression = require('compression');
+app.use('/api', compression({
+    threshold: '2kb',
+    level: 4,
+    filter: (req, res) => req.method === 'GET' && !req.path.startsWith('/auth/') && compression.filter(req, res),
+}));
 
 // ============================================================
 // CORS CONFIGURATION
 // ============================================================
 
-const defaultOrigins = [
+const defaultOrigins = process.env.WINCREA_SUPABASE_TEST === '1' ? [] : [
     'https://vikuj.live',
     'https://www.vikuj.live',
     'https://wincrea-final.vercel.app',
@@ -82,6 +88,8 @@ app.get('/api/health', (req, res) => {
     res.json({
         success: true,
         message: 'API is running',
+        database: 'postgresql',
+        revision: process.env.RENDER_GIT_COMMIT?.slice(0, 8),
     });
 });
 
@@ -92,6 +100,7 @@ const { clearInventoryData } = require('./controllers/dataController');
 app.post('/api/admin/clear-data', authenticateToken, requireAdmin, clearInventoryData);
 
 // API endpoints
+app.get('/api/dashboard', authenticateToken, require('./controllers/dashboardController'));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', authenticateToken, requireAdmin, userRoutes);
 app.use('/api/customers', authenticateToken, customerRoutes);
@@ -146,8 +155,24 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5055;
 
 if (require.main === module) {
-    app.listen(PORT, () => {
-        console.log(`WINCREA API running on port ${PORT}`);
+    const db = require('./config/db');
+    const start = async () => {
+        const [[check]] = await db.query(`
+            SELECT current_schema() AS name, count(*) AS tables
+            FROM pg_class
+            WHERE relnamespace = 'wincrea_test'::regnamespace
+              AND relkind = 'r' AND relrowsecurity
+        `);
+        if (check.name !== 'wincrea_test' || Number(check.tables) < 15) {
+            throw new Error('Unexpected database schema');
+        }
+        await db.query('SELECT id FROM users LIMIT 1');
+        app.listen(PORT, () => console.log(`WINCREA API running on port ${PORT} with Supabase`));
+    };
+    start().catch(async error => {
+        console.error('Supabase startup check failed', error.code || error.name);
+        await db.end();
+        process.exitCode = 1;
     });
 }
 

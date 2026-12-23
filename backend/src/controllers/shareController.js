@@ -342,7 +342,7 @@ async function getSharedData(req, res) {
                         p.rate_per_meter,
                         p.reorder_level
 
-                    HAVING stock > 0
+                    HAVING SUM(CASE WHEN r.remaining_length > 0 THEN r.remaining_length ELSE 0 END) > 0
 
                     ORDER BY
                         p.sku ASC
@@ -384,25 +384,8 @@ async function getSharedData(req, res) {
 
                         r.roll_id,
 
-                        r.product_id,
-
-                        r.original_length,
-
                         r.remaining_length,
-
                         r.status,
-
-                        r.batch,
-
-                        r.rack,
-
-                        r.bin,
-
-                        r.supplier_id,
-
-                        r.inward_date,
-
-                        r.created_at,
 
                         p.sku,
 
