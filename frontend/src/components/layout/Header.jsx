@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Menu } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-export default function Header({ menuOpen, onOpenMenu }) {
+export default function Header({ menuOpen, onOpenMenu, prepareSearch }) {
+  const [searchStatus, setSearchStatus] = useState('');
 
   const {
     products,
@@ -227,9 +228,11 @@ export default function Header({ menuOpen, onOpenMenu }) {
             setOpen(true);
 
           }}
-          onFocus={() =>
-            setOpen(true)
-          }
+          onFocus={() => {
+            setOpen(true);
+            setSearchStatus('Searching…');
+            prepareSearch().then(() => setSearchStatus(''), () => setSearchStatus('Search unavailable. Refocus to retry.'));
+          }}
           onBlur={() =>
             setTimeout(
               () =>
@@ -273,7 +276,7 @@ export default function Header({ menuOpen, onOpenMenu }) {
               {!hasResults && (
 
                 <p className="px-3 py-3 text-sm text-ink-700/50">
-                  No matches.
+                  {searchStatus || 'No matches.'}
                 </p>
 
               )}

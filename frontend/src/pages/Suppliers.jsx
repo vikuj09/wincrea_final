@@ -1,3 +1,4 @@
+import { usePagination } from '../components/common/Pagination';
 import PIDetailsFields from '../components/common/PIDetailsFields';
 import { piTotals } from '../utils/piTotals';
 import { escapePrintData } from '../utils/escapePrintData';
@@ -1874,6 +1875,8 @@ export default function Suppliers() {
   // ==========================================================
   // SELECTED ROLLS
   // ==========================================================
+
+  const pageRows = usePagination(availableRolls, JSON.stringify([rollSearch,productFilter]));
 
   const selectedRolls =
     useMemo(
@@ -3795,6 +3798,7 @@ export default function Suppliers() {
                     </div>
 
 
+                    {pageRows.controls}
                     <div className="max-h-[430px] overflow-y-auto divide-y divide-ink-900/5">
 
                       {availableRolls.length === 0 && (
@@ -3815,7 +3819,7 @@ export default function Suppliers() {
                       )}
 
 
-                      {availableRolls.map(
+                      {pageRows.visible.map(
                         (roll) => {
 
                           const id =

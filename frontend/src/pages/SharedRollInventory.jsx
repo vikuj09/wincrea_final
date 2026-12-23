@@ -1,3 +1,4 @@
+import { usePagination } from '../components/common/Pagination';
 import React, {
   useEffect,
   useMemo,
@@ -57,6 +58,8 @@ export default function SharedRollInventory() {
       (roll) => !query || String(roll.sku || '').toLowerCase().includes(query)
     );
   }, [selected, skuQuery]);
+
+  const pageRows = usePagination(filteredRolls, JSON.stringify([selectedCategory,skuQuery]));
 
   const filteredMeters = filteredRolls.reduce((total, roll) => {
     const remaining = Number(roll.remaining_length || 0);
@@ -127,7 +130,9 @@ export default function SharedRollInventory() {
       }
     }
 
-    load();
+    let active = true;
+    queueMicrotask(() => { if (active) load(); });
+    return () => { active = false; };
 
   }, []);
 
@@ -283,6 +288,7 @@ export default function SharedRollInventory() {
 
           <div className="overflow-x-auto">
 
+            {pageRows.controls}
             <table className="w-full text-sm">
 
               <thead>
@@ -337,7 +343,7 @@ export default function SharedRollInventory() {
                   </tr>
                 )}
 
-                {filteredRolls.map(
+                {pageRows.visible.map(
                   (roll) => (
 
                     <tr

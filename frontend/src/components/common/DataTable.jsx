@@ -1,3 +1,4 @@
+import { usePagination } from './Pagination';
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 
@@ -23,12 +24,16 @@ export default function DataTable({ columns, rows, emptyMessage = 'No records fo
     return copy;
   }, [rows, sort, columns]);
 
+  const { visible, controls } = usePagination(sorted,
+    JSON.stringify([sort.key, sort.dir, rows.length, rows[0]?.[rowKey], rows.at(-1)?.[rowKey]]));
+
   function toggleSort(key) {
     setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
   }
 
   return (
     <div className="min-w-0 max-w-full">
+      {controls}
       <p className="sm:hidden text-xs text-ink-700/60 px-3 py-2">Swipe sideways to view all columns.</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable data table">
       <table className="w-full border-collapse">
@@ -60,7 +65,7 @@ export default function DataTable({ columns, rows, emptyMessage = 'No records fo
               </td>
             </tr>
           )}
-          {sorted.map((row) => (
+          {visible.map((row) => (
             <tr
               key={row[rowKey]}
               className={onRowClick ? 'cursor-pointer hover:bg-loom-50/40' : ''}

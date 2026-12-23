@@ -1,3 +1,4 @@
+import { useOutletContext } from 'react-router-dom';
 import { transactionItems } from '../utils/transactions';
 import React, {
   useMemo,
@@ -44,6 +45,19 @@ export default function Customers() {
 
   const [query, setQuery] =
     useState('');
+
+  const { history } = useOutletContext();
+  const [historyStatus, setHistoryStatus] = useState('');
+  async function openCustomer(customer) {
+    setSelected(customer);
+    setHistoryStatus('loading');
+    try {
+      await history();
+      setHistoryStatus('');
+    } catch {
+      setHistoryStatus('error');
+    }
+  }
 
   const [selected, setSelected] =
     useState(null);
@@ -548,11 +562,7 @@ export default function Customers() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelected(
-                      customer
-                    )
-                  }
+                  onClick={() => openCustomer(customer)}
                   className="
                     w-full
                     text-left
@@ -830,7 +840,9 @@ export default function Customers() {
         width="max-w-2xl"
       >
 
-        {selected && (
+        {historyStatus === 'loading' && <p role="status">Loading history…</p>}
+        {historyStatus === 'error' && <p role="alert">Could not load history. <button className="underline" onClick={() => openCustomer(selected)}>Retry</button></p>}
+        {selected && !historyStatus && (
           <div className="space-y-5">
 
             {/* Customer identity */}

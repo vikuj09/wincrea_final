@@ -105,8 +105,9 @@ test('clear-all sends confirmation and only clears inventory state after API suc
   const code = extract('context/AppContext.jsx', 'clearAll');
   for (const ok of [true, false]) {
     const cleared = []; let request;
+    const reads = { current: new Map([['Customers', 1], ['Rolls', 1]]) };
     const context = {
-      useCallback: f => f, API_BASE: '/api',
+      reads, useCallback: f => f, API_BASE: '/api',
       fetch: async (url, options) => { request = { url, options }; return { ok, json: async () => ({ message: ok ? 'Cleared' : 'Deletion failed' }) }; },
       setCustomers() { assert.fail('Customers must be kept'); },
       setSuppliers() { assert.fail('Suppliers must be kept'); },
@@ -118,6 +119,8 @@ test('clear-all sends confirmation and only clears inventory state after API suc
     const clear = vm.runInNewContext(code, context);
     if (ok) { await clear('CLEAR'); assert.equal(cleared.length, 7); }
     else { await assert.rejects(clear('CLEAR'), /Deletion failed/); assert.equal(cleared.length, 0); }
+    assert.equal(reads.current.has('Rolls'), !ok);
+    assert.equal(reads.current.has('Customers'), true);
     assert.equal(request.url, '/api/admin/clear-data');
     assert.equal(JSON.parse(request.options.body).confirmation, 'CLEAR');
   }

@@ -5,7 +5,9 @@ export default function PIDetailsFields({ value, onChange, disabled = false }) {
   const [suggestion, setSuggestion] = useState('');
   useEffect(() => {
     let active = true;
-    suggestInvoiceNumber().then(result => { if (active) setSuggestion(result.suggestion); }).catch(() => {});
+    queueMicrotask(() => {
+      if (active) suggestInvoiceNumber().then(result => { if (active) setSuggestion(result.suggestion); }).catch(() => {});
+    });
     return () => { active = false; };
   }, []);
   const charges = value.charges || [];

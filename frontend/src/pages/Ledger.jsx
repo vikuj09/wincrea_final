@@ -1,5 +1,5 @@
 import { buildLedgerEntries, ledgerDate } from '../utils/ledger';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 
 import { useApp } from '../context/AppContext';
@@ -69,7 +69,7 @@ export default function Ledger() {
     }
   }, [loadTransactions, loadAdjustments]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  // Route entry shares the recent data request. Refresh always reloads both lists.
 
   const ledgerEntries = useMemo(
     () => buildLedgerEntries(transactions, adjustments),

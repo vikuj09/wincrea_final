@@ -1,3 +1,4 @@
+import { usePagination } from '../components/common/Pagination';
 
 import React, {
   useEffect,
@@ -83,7 +84,9 @@ export default function SharedProductMaster() {
       }
     }
 
-    load();
+    let active = true;
+    queueMicrotask(() => { if (active) load(); });
+    return () => { active = false; };
 
   }, []);
 
@@ -109,6 +112,8 @@ export default function SharedProductMaster() {
   // ============================================================
   // LOADING
   // ============================================================
+
+  const pageRows = usePagination(filteredProducts, JSON.stringify([search]));
 
   if (loading) {
 
@@ -276,6 +281,7 @@ export default function SharedProductMaster() {
 
           <div className="overflow-x-auto">
 
+            {pageRows.controls}
             <table className="w-full text-sm">
 
               <thead>
@@ -298,7 +304,7 @@ export default function SharedProductMaster() {
 
                 {filteredProducts.length > 0 ? (
 
-                  filteredProducts.map((product) => (
+                  pageRows.visible.map((product) => (
 
                     <tr
                       key={product.id}

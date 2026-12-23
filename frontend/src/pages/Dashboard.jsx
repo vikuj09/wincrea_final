@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Layers,
   ArrowDownToLine,
@@ -18,7 +18,7 @@ import {
   Bar,
 } from 'recharts';
 
-import { useApp } from '../context/AppContext';
+import { apiFetch } from '../api/apiFetch';
 import StatCard from '../components/common/StatCard';
 import Badge, { stockTone } from '../components/common/Badge';
 import { stockStatus } from '../utils/calculations';
@@ -27,110 +27,68 @@ import {
   formatDate,
   isSameDay,
 } from '../utils/dateUtils';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 
 export default function Dashboard() {
-  const {
-    products,
-    rolls,
-    transactions,
-    loadProducts,
-    loadRolls,
-    loadTransactions,
-  } = useApp();
-
-  // ============================================================
-  // REFRESH DATA WHEN ENTERING DASHBOARD
-  // ============================================================
-
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    async function refreshDashboard() {
+    const controller = new AbortController();
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const api = import.meta.env.VITE_API_URL || '/api';
+    // StrictMode immediately cleans up its first effect during development.
+    queueMicrotask(async () => {
+      if (controller.signal.aborted) return;
       try {
-        await Promise.all([
-          loadProducts(),
-          loadRolls(),
-          loadTransactions(),
-        ]);
-      } catch (error) {
-        console.error(
-          'Failed to refresh dashboard:',
-          error
+        const response = await apiFetch(
+          `${api}/dashboard?start=${+start}&end=${+end}`,
+          { signal: controller.signal }
         );
-      }
-    }
-
-    refreshDashboard();
-  }, [
-    loadProducts,
-    loadRolls,
-    loadTransactions,
-  ]);
-
-  // ============================================================
-  // TOTAL STOCK
-  // ============================================================
-
-  const stock = useMemo(() => {
-    let meters = 0;
-    let rollCount = 0;
-
-    rolls.forEach((roll) => {
-      const remaining = Number(
-        roll.remainingLength ??
-        roll.length ??
-        0
-      );
-
-      if (remaining > 0) {
-        meters += remaining;
-        rollCount += 1;
+        if (!response.ok) throw new Error('Dashboard unavailable');
+        const summary = await response.json();
+        if (!controller.signal.aborted) setData(summary);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
       }
     });
+    return () => controller.abort();
+  }, [attempt]);
 
-    return {
-      meters,
-      rolls: rollCount,
-    };
-  }, [rolls]);
+  if (failed) return (
+    <div className="card p-5" role="alert">
+      Could not load the dashboard.
+      <button className="ml-3 underline" onClick={() => {
+        setFailed(false);
+        setAttempt(n => n + 1);
+      }}>Retry</button>
+    </div>
+  );
+  if (!data) return (
+    <div role="status" className="space-y-4">
+      <h1 className="font-display text-2xl">Dashboard</h1>
+      <span className="sr-only">Loading dashboard…</span>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 motion-safe:animate-pulse">
+        {Array.from({ length: 8 }, (_, i) => <div key={i} className="card h-28 bg-ink-900/5" />)}
+      </div>
+    </div>
+  );
+  return <DashboardContent {...data} />;
+}
 
-  // ============================================================
-  // TODAY'S INWARD
-  //
-  // Use actual inventory roll records as the source of truth.
-  // Count received rolls even if they have since been dispatched.
-  // ============================================================
-
-  const todayIn = useMemo(() => {
-    return rolls
-      .filter((roll) => {
-        const inwardDate =
-          roll.inwardDate ??
-          roll.createdAt ??
-          null;
-
-        if (!inwardDate) {
-          return false;
-        }
-
-        return isSameDay(
-          inwardDate
-        );
-      })
-      .reduce(
-        (total, roll) => ({
-          rolls: total.rolls + 1,
-          meters: total.meters + Number(roll.originalLength ?? roll.length ?? 0),
-        }),
-        { rolls: 0, meters: 0 }
-      );
-  }, [rolls]);
-
-  // ============================================================
-  // TODAY'S OUTWARD
-  //
-  // Only confirmed outward movements appear in the transaction ledger.
-  // Each transaction contains its roll count and nested roll items.
-  // ============================================================
+function DashboardContent({ stock, todayIn, products, transactions, topSellers }) {
+  // Warm the most frequently used inventory data only after the cards render.
+  const { preload } = useOutletContext();
+  useEffect(() => {
+    if (navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '')) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) preload('/rolls');
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [preload]);
 
   const todayOut = useMemo(() => {
     return transactions
@@ -168,51 +126,10 @@ export default function Dashboard() {
     }, { meters: 0, rolls: 0 });
   }, [transactions]);
 
-  // ============================================================
-  // REORDER ALERTS
-  // ============================================================
-
-  const reorderAlerts = useMemo(() => {
-    return products
-      .map((product) => {
-        const meters = rolls
-          .filter(
-            (roll) =>
-              Number(roll.productId) ===
-              Number(product.id)
-          )
-          .reduce(
-            (total, roll) =>
-              total +
-              Number(
-                roll.remainingLength ??
-                roll.length ??
-                0
-              ),
-            0
-          );
-
-        return {
-          product,
-          meters,
-        };
-      })
-      .filter(
-        ({ product, meters }) =>
-          stockStatus(
-            meters,
-            Number(product.reorderLevel || 0)
-          ) !== 'ok'
-      )
-      .sort(
-        (a, b) =>
-          a.meters - b.meters
-      );
-  }, [products, rolls]);
-
-  // ============================================================
-  // 14-DAY MOVEMENT TREND
-  // ============================================================
+  const reorderAlerts = useMemo(() => products
+    .filter(p => stockStatus(p.meters, p.reorderLevel) !== 'ok')
+    .map(product => ({ product, meters: Number(product.meters.toFixed(2)) }))
+    .sort((a, b) => a.meters - b.meters), [products]);
 
   const trend = useMemo(() => {
     const days = lastNDays(14);
@@ -266,102 +183,12 @@ export default function Dashboard() {
   // STOCK BY PRODUCT
   // ============================================================
 
-  const stockByProduct = useMemo(() => {
-    return products
-      .map((product) => {
-        const meters = rolls
-          .filter(
-            (roll) =>
-              Number(roll.productId) ===
-              Number(product.id)
-          )
-          .reduce(
-            (total, roll) =>
-              total +
-              Number(
-                roll.remainingLength ??
-                roll.length ??
-                0
-              ),
-            0
-          );
+  const stockByProduct = useMemo(() => products
+    .filter(p => p.meters > 0)
+    .map(p => ({ name: p.sku, meters: p.meters }))
+    .sort((a, b) => b.meters - a.meters)
+    .slice(0, 10), [products]);
 
-        return {
-          name: product.sku,
-          meters,
-        };
-      })
-      .filter(
-        (item) => item.meters > 0
-      )
-      .sort(
-        (a, b) =>
-          b.meters - a.meters
-      )
-      .slice(0, 10);
-  }, [products, rolls]);
-
-  // ============================================================
-  // TOP SELLERS — LAST 30 DAYS
-  // ============================================================
-
-  const topSellers = useMemo(() => {
-    const cutoff =
-      Date.now() -
-      30 *
-        24 *
-        60 *
-        60 *
-        1000;
-
-    const productTotals = {};
-
-    transactions
-      .filter(
-        (transaction) =>
-          transaction.transaction_type ===
-            'OUTWARD' &&
-          new Date(
-            transaction.created_at
-          ).getTime() >= cutoff
-      )
-      .forEach((transaction) => {
-        (transaction.items || []).forEach((item) => {
-          const productId = item.product_id;
-          const meters = Number(item.quantity);
-
-          if (!productId || !Number.isFinite(meters) || meters <= 0) return;
-
-          productTotals[productId] =
-            (productTotals[productId] || 0) + meters;
-        });
-      });
-
-    return Object.entries(
-      productTotals
-    )
-      .map(
-        ([productId, meters]) => ({
-          product:
-            products.find(
-              (p) =>
-                Number(p.id) ===
-                Number(productId)
-            ),
-          meters,
-        })
-      )
-      .filter(
-        (item) => item.product
-      )
-      .sort(
-        (a, b) =>
-          b.meters - a.meters
-      )
-      .slice(0, 5);
-  }, [transactions, products]);
-
-  // ============================================================
   // UI
   // ============================================================
 

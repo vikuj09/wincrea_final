@@ -14,7 +14,9 @@ export default defineConfig({
 
     proxy: {
       '/api': {
-        target: 'http://localhost:5055',
+        target: process.env.VITE_API_URL === 'http://127.0.0.1:5056/api'
+          ? 'http://127.0.0.1:5056'
+          : 'http://localhost:5055',
         changeOrigin: true,
         secure: false,
       },

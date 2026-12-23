@@ -1,3 +1,4 @@
+import { usePagination } from '../components/common/Pagination';
 import { transactionItems } from '../utils/transactions';
 import React, { useMemo, useState } from 'react';
 
@@ -365,6 +366,16 @@ export default function Analytics() {
   // INVENTORY DATA
   // ==========================================================
 
+  const rollsByProduct = useMemo(() => {
+    const groups = new Map();
+    for (const roll of rolls) {
+      const id = Number(roll.productId);
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(roll);
+    }
+    return groups;
+  }, [rolls]);
+
   const inventoryData =
     useMemo(
       () => {
@@ -375,14 +386,14 @@ export default function Analytics() {
 
               const meters =
                 stockMeters(
-                  rolls,
+                  rollsByProduct.get(Number(product.id)) || [],
                   product.id
                 );
 
 
               const rollCount =
                 stockRollCount(
-                  rolls,
+                  rollsByProduct.get(Number(product.id)) || [],
                   product.id
                 );
 
@@ -461,7 +472,7 @@ export default function Analytics() {
       },
       [
         products,
-        rolls,
+        rollsByProduct,
       ]
     );
 
@@ -852,94 +863,18 @@ export default function Analytics() {
     useMemo(
       () => {
 
-        return products
-
-          .map(
-            (product) => {
-
-              const outward =
-                filteredLedger
-
-                  .filter(
-                    (entry) =>
-                      entry.type ===
-                        'OUTWARD' &&
-                      entry.productId ===
-                        Number(
-                          product.id
-                        )
-                  )
-
-                  .reduce(
-                    (sum, entry) =>
-                      sum +
-                      entry.meters,
-                    0
-                  );
-
-
-              const inward =
-                filteredLedger
-
-                  .filter(
-                    (entry) =>
-                      entry.type ===
-                        'INWARD' &&
-                      entry.productId ===
-                        Number(
-                          product.id
-                        )
-                  )
-
-                  .reduce(
-                    (sum, entry) =>
-                      sum +
-                      entry.meters,
-                    0
-                  );
-
-
-              const returns =
-                filteredLedger
-
-                  .filter(
-                    (entry) =>
-                      entry.type ===
-                        'RETURN' &&
-                      entry.productId ===
-                        Number(
-                          product.id
-                        )
-                  )
-
-                  .reduce(
-                    (sum, entry) =>
-                      sum +
-                      entry.meters,
-                    0
-                  );
-
-
-              const adjustmentNet =
-                filteredLedger
-
-                  .filter(
-                    (entry) =>
-                      entry.type ===
-                        'ADJUSTMENT' &&
-                      entry.productId ===
-                        Number(
-                          product.id
-                        )
-                  )
-
-                  .reduce(
-                    (sum, entry) =>
-                      sum +
-                      entry.meters,
-                    0
-                  );
-
+        const totals = new Map();
+        for (const entry of filteredLedger) {
+          if (!totals.has(entry.productId)) totals.set(entry.productId, new Map());
+          const byType = totals.get(entry.productId);
+          byType.set(entry.type, (byType.get(entry.type) || 0) + entry.meters);
+        }
+        return products.map(product => {
+              const values = totals.get(Number(product.id));
+              const outward = values?.get('OUTWARD') || 0;
+              const inward = values?.get('INWARD') || 0;
+              const returns = values?.get('RETURN') || 0;
+              const adjustmentNet = values?.get('ADJUSTMENT') || 0;
 
               const velocity =
                 outward /
@@ -1843,6 +1778,10 @@ export default function Analytics() {
   // RENDER
   // ==========================================================
 
+  const inventoryDataPage = usePagination(inventoryData, JSON.stringify([dateRange, deadThreshold]), 25);
+  const coverageDataPage = usePagination(coverageData, JSON.stringify([dateRange, deadThreshold]), 25);
+  const abcPage = usePagination(abc, JSON.stringify([dateRange, deadThreshold]), 25);
+  const deadPage = usePagination(dead, JSON.stringify([dateRange, deadThreshold]), 25);
   return (
 
     <div className="space-y-8">
@@ -2394,6 +2333,7 @@ export default function Analytics() {
 
         <div className="card overflow-x-auto">
 
+          {inventoryDataPage.controls}
           <table className="w-full">
 
             <thead>
@@ -2435,7 +2375,7 @@ export default function Analytics() {
 
             <tbody>
 
-              {inventoryData.map(
+              {inventoryDataPage.visible.map(
                 (row) => (
 
                   <tr
@@ -2634,6 +2574,7 @@ export default function Analytics() {
 
         <div className="card overflow-x-auto">
 
+          {coverageDataPage.controls}
           <table className="w-full">
 
             <thead>
@@ -2663,7 +2604,7 @@ export default function Analytics() {
 
             <tbody>
 
-              {coverageData.map(
+              {coverageDataPage.visible.map(
                 (row) => (
 
                   <tr
@@ -2734,6 +2675,7 @@ export default function Analytics() {
 
         <div className="card overflow-x-auto">
 
+          {abcPage.controls}
           <table className="w-full">
 
             <thead>
@@ -2767,7 +2709,7 @@ export default function Analytics() {
 
             <tbody>
 
-              {abc.map(
+              {abcPage.visible.map(
                 (item) => (
 
                   <tr
@@ -2893,6 +2835,7 @@ export default function Analytics() {
 
         <div className="card overflow-x-auto">
 
+          {deadPage.controls}
           <table className="w-full">
 
             <thead>
@@ -2942,7 +2885,7 @@ export default function Analytics() {
 
               ) : (
 
-                dead.map(
+                deadPage.visible.map(
                   (row) => (
 
                     <tr

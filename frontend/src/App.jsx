@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import {
   Routes,
   Route,
@@ -10,21 +10,21 @@ import { useApp } from './context/AppContext';
 
 import Login from './pages/Login';
 
-import Dashboard from './pages/Dashboard';
-import ProductMaster from './pages/ProductMaster';
-import RollInventory from './pages/RollInventory';
-import Inward from './pages/Inward';
-import Outward from './pages/Outward';
-import Returns from './pages/Returns';
-import Adjustments from './pages/Adjustments';
-import Customers from './pages/Customers';
-import Suppliers from './pages/Suppliers';
-import Analytics from './pages/Analytics';
-import Ledger from './pages/Ledger';
-import Settings from './pages/Settings';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ProductMaster = lazy(() => import('./pages/ProductMaster'));
+const RollInventory = lazy(() => import('./pages/RollInventory'));
+const Inward = lazy(() => import('./pages/Inward'));
+const Outward = lazy(() => import('./pages/Outward'));
+const Returns = lazy(() => import('./pages/Returns'));
+const Adjustments = lazy(() => import('./pages/Adjustments'));
+const Customers = lazy(() => import('./pages/Customers'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Ledger = lazy(() => import('./pages/Ledger'));
+const Settings = lazy(() => import('./pages/Settings'));
 
-import SharedProductMaster from './pages/SharedProductMaster';
-import SharedRollInventory from './pages/SharedRollInventory';
+const SharedProductMaster = lazy(() => import('./pages/SharedProductMaster'));
+const SharedRollInventory = lazy(() => import('./pages/SharedRollInventory'));
 
 
 // ============================================================
@@ -129,6 +129,12 @@ function ProtectedRoutes() {
 // ============================================================
 
 export default function App() {
+  return <Suspense fallback={<div role="status" className="p-5">Loading…</div>}>
+    <AppRoutes />
+  </Suspense>;
+}
+
+function AppRoutes() {
 
   const {
     authLoading,

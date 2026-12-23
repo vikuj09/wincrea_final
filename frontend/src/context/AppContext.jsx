@@ -3,6 +3,7 @@ import React, {
   createContext,
   useContext,
   useMemo,
+  useRef,
   useCallback,
   useEffect,
   useState,
@@ -194,9 +195,18 @@ export function AppProvider({ children }) {
   // PRODUCTS
   // ==========================================================
 
+  // A slow preload must never replace a newer mutation refresh or a new session.
+  const reads = useRef(new Map());
+  const beginRead = useCallback(key => {
+    const marker = Symbol();
+    reads.current.set(key, marker);
+    return () => reads.current.get(key) === marker;
+  }, []);
+
   const loadProducts =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Products');
 
         const data =
           await getProducts();
@@ -252,13 +262,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setProducts(
+        if (isCurrent()) setProducts(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -269,6 +279,7 @@ export function AppProvider({ children }) {
   const loadRolls =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Rolls');
 
         const data =
           await getRolls();
@@ -367,13 +378,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setRolls(
+        if (isCurrent()) setRolls(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -384,6 +395,7 @@ export function AppProvider({ children }) {
   const loadSuppliers =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Suppliers');
 
         const data =
           await getSuppliers();
@@ -422,13 +434,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setSuppliers(
+        if (isCurrent()) setSuppliers(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -439,6 +451,7 @@ export function AppProvider({ children }) {
   const loadCustomers =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Customers');
 
         const data =
           await getCustomers();
@@ -484,13 +497,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setCustomers(
+        if (isCurrent()) setCustomers(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -501,6 +514,7 @@ export function AppProvider({ children }) {
   const loadTransactions =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Transactions');
 
         const data =
           await getTransactions();
@@ -510,13 +524,13 @@ export function AppProvider({ children }) {
             ? data
             : [];
 
-        setTransactions(
+        if (isCurrent()) setTransactions(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -527,6 +541,7 @@ export function AppProvider({ children }) {
   const loadPurchaseOrders =
     useCallback(
       async () => {
+        const isCurrent = beginRead('PurchaseOrders');
 
         const data =
           await getPurchaseOrders();
@@ -639,13 +654,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setPurchaseOrders(
+        if (isCurrent()) setPurchaseOrders(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -656,6 +671,7 @@ export function AppProvider({ children }) {
   const loadAdjustments =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Adjustments');
 
         const response =
           await fetch(
@@ -757,13 +773,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setAdjustments(
+        if (isCurrent()) setAdjustments(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -774,6 +790,7 @@ export function AppProvider({ children }) {
   const loadUsers =
     useCallback(
       async () => {
+        const isCurrent = beginRead('Users');
 
         const data =
           await getUsers();
@@ -854,13 +871,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setUsers(
+        if (isCurrent()) setUsers(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -871,6 +888,7 @@ export function AppProvider({ children }) {
   const loadProformaInvoices =
     useCallback(
       async () => {
+        const isCurrent = beginRead('ProformaInvoices');
 
         const data =
           await getProformaInvoices();
@@ -979,13 +997,13 @@ export function AppProvider({ children }) {
               )
             : [];
 
-        setProformaInvoices(
+        if (isCurrent()) setProformaInvoices(
           formatted
         );
 
         return formatted;
       },
-      []
+      [beginRead]
     );
 
 
@@ -1123,70 +1141,11 @@ export function AppProvider({ children }) {
       }
     }
 
-    restoreSession();
+    let active = true;
+    queueMicrotask(() => { if (active) restoreSession(); });
+    return () => { active = false; };
 
   }, []);
-
-
-  // ==========================================================
-  // INITIAL MYSQL LOAD
-  // ==========================================================
-
-  useEffect(() => {
-
-    if (!isAuthenticated) return;
-
-    async function loadInitialData() {
-
-      try {
-
-        await Promise.all([
-
-          loadProducts(),
-
-          loadRolls(),
-
-          loadSuppliers(),
-
-          loadCustomers(),
-
-          loadTransactions(),
-
-          loadPurchaseOrders(),
-
-          loadAdjustments(),
-
-          ...(currentUser?.role === 'ADMIN' ? [loadUsers()] : []),
-
-          loadProformaInvoices(),
-
-        ]);
-
-      } catch (error) {
-
-        console.error(
-          'Initial data loading failed:',
-          error
-        );
-      }
-    }
-
-    loadInitialData();
-
-  }, [
-    isAuthenticated,
-    currentUser?.id,
-    currentUser?.role,
-    loadProducts,
-    loadRolls,
-    loadSuppliers,
-    loadCustomers,
-    loadTransactions,
-    loadPurchaseOrders,
-    loadAdjustments,
-    loadUsers,
-    loadProformaInvoices,
-  ]);
 
 
   // ==========================================================
@@ -1257,6 +1216,7 @@ export function AppProvider({ children }) {
           AUTH_TOKEN_KEY
         );
 
+        reads.current.clear();
         setProducts([]);
         setRolls([]);
         setSuppliers([]);
@@ -2659,6 +2619,7 @@ export function AppProvider({ children }) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || 'Failed to clear data.');
 
+    for (const key of ['Products', 'Rolls', 'Transactions', 'PurchaseOrders', 'Adjustments', 'ProformaInvoices']) reads.current.delete(key);
     setProducts([]);
     setRolls([]);
     setTransactions([]);

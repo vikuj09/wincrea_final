@@ -1,3 +1,4 @@
+import { usePagination } from '../components/common/Pagination';
 import PIDetailsFields from '../components/common/PIDetailsFields';
 import { piTotals } from '../utils/piTotals';
 
@@ -188,17 +189,22 @@ export default function Outward() {
   // SELECTED ROLLS
   // ------------------------------------------------------------
 
+  const pageRows = usePagination(availableRolls, JSON.stringify([productId,query,minMeters,maxMeters]));
+
+  const selectedIds = useMemo(() => new Set(selected), [selected]);
   const selectedRolls = useMemo(
     () =>
       rolls.filter((roll) =>
-        selected.includes(roll.id)
+        selectedIds.has(roll.id)
       ),
-    [rolls, selected]
+    [rolls, selectedIds]
   );
 
   // ------------------------------------------------------------
   // TOTAL METERS
   // ------------------------------------------------------------
+
+  const preview = usePagination(selectedRolls, selectedRolls.length);
 
   const totalMeters = useMemo(
     () =>
@@ -532,6 +538,7 @@ export default function Outward() {
               </div>
             </div>
 
+            {pageRows.controls}
             <div className="divide-y divide-ink-900/5 max-h-[34rem] overflow-y-auto">
 
               {availableRolls.length === 0 && (
@@ -547,7 +554,7 @@ export default function Outward() {
                 </div>
               )}
 
-              {availableRolls.map((roll) => {
+              {pageRows.visible.map((roll) => {
                 const product =
                   productMap[Number(roll.productId)];
 
@@ -559,7 +566,7 @@ export default function Outward() {
                   product?.category || 'ESSENTIAL'
                 ).toUpperCase();
 
-                const isSelected = selected.includes(roll.id);
+                const isSelected = selectedIds.has(roll.id);
 
                 return (
                   <button
@@ -774,7 +781,8 @@ export default function Outward() {
 
                 <div className="max-h-44 overflow-y-auto divide-y divide-ink-900/5">
 
-                  {selectedRolls.map((roll) => {
+                  {preview.controls}
+                  {preview.visible.map((roll) => {
                     const product =
                       productMap[Number(roll.productId)];
 

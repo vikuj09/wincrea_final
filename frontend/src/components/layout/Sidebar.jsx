@@ -86,7 +86,7 @@ const NAV = [
 ];
 
 
-export default function Sidebar({ mobile = false, onNavigate }) {
+export default function Sidebar({ mobile = false, onNavigate, preload }) {
 
   const {
     currentUser,
@@ -172,6 +172,8 @@ export default function Sidebar({ mobile = false, onNavigate }) {
                 key={to}
                 to={to}
                 end={end}
+                onPointerEnter={() => preload(to)}
+                onFocus={() => preload(to)}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 px-3 py-3 lg:py-2 rounded-sm text-sm mb-0.5 transition-colors ${
