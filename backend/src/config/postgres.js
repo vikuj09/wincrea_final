@@ -2,6 +2,21 @@ const { Pool } = require('pg');
 
 // Restrict connections to the verified Mumbai session pooler.
 function createPool(settings) {
+    const databaseUrl = settings?.DATABASE_URL || process.env.DATABASE_URL;
+    if (databaseUrl) {
+        const pool = new Pool({
+            connectionString: databaseUrl,
+            max: 4,
+            connectionTimeoutMillis: 10000,
+            idleTimeoutMillis: 60000,
+            ssl: { rejectUnauthorized: true },
+            onConnect: async client => {
+                await client.query("SET search_path TO wincrea_test, pg_catalog; SET TIME ZONE 'UTC'");
+            },
+        });
+        pool.on('error', err => console.error('PostgreSQL connection error', err.code));
+        return pool;
+    }
     const env = {
         SUPABASE_DB_HOST: 'aws-0-ap-south-1.pooler.supabase.com',
         SUPABASE_DB_PORT: '5432',

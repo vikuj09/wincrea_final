@@ -10,6 +10,8 @@ services:
     envVars:
       - key: SUPABASE_DB_PASSWORD
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: RESEND_API_KEY
